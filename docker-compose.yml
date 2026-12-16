@@ -1,0 +1,30 @@
+services:
+  bridge:
+    build: .
+    ports:
+      - "5095:5095"
+    environment:
+      NODE_ENV: production
+      PORT: 5095
+      DATA_FILE: /data/store.json
+      JWT_SECRET: ${JWT_SECRET:-vulpex-agent-bridge-compose-demo-secret-2026}
+      LLM_PROVIDER: ${LLM_PROVIDER:-demo}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      OPENCODE_MODEL: ${OPENCODE_MODEL:-}
+      OPENCODE_BASE_URL: ${OPENCODE_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_HEADERS_JSON: ${LLM_HEADERS_JSON:-}
+    volumes:
+      - vulpex-agent-bridge-data:/data
+    restart: unless-stopped
+
+volumes:
+  vulpex-agent-bridge-data:

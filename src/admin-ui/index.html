@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vulpex Agent Bridge</title>
+  <meta name="description" content="Puente de agentes SSE + MCP con JWT, cola de concurrencia, memoria y proveedores LLM intercambiables.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%232563eb' d='M7 9 L25 19 L32 14 L39 19 L57 9 L52 35 L44 52 L32 59 L20 52 L12 35 Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <section id="login" class="login-shell">
+    <div class="login-card">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><defs><linearGradient id="vx-login" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><path fill="url(#vx-login)" d="M7 9 L25 19 L32 14 L39 19 L57 9 L52 35 L44 52 L32 59 L20 52 L12 35 Z"/><path fill="#0f172a" d="M20 27 L28 31 L20 35 Z M44 27 L36 31 L44 35 Z"/><path fill="#e0f2fe" d="M32 38 L38 46 L32 53 L26 46 Z"/></svg>
+        </span>
+        <div>
+          <strong>Vulpex Agent Bridge</strong>
+          <span>Puente de agentes · SSE + MCP</span>
+        </div>
+      </div>
+      <h1>Iniciar sesión</h1>
+      <p class="sub">Modo demo con datos ficticios. Elige un perfil para probar permisos por rol.</p>
+      <form id="login-form">
+        <label>Usuario<input id="login-usuario" autocomplete="username" value="admin" required></label>
+        <label>Contraseña<input id="login-password" type="password" autocomplete="current-password" value="admin1234" required></label>
+        <button class="btn primario ancho" type="submit">Entrar al puente</button>
+        <p id="login-error" class="error" role="alert" hidden></p>
+      </form>
+      <div class="demo-cuentas">
+        <span>Cuentas demo</span>
+        <button type="button" class="cuenta" data-usuario="admin" data-password="admin1234"><strong>admin</strong><small>ADMINISTRADOR</small></button>
+        <button type="button" class="cuenta" data-usuario="gerencia" data-password="demo1234"><strong>gerencia</strong><small>GERENCIA</small></button>
+        <button type="button" class="cuenta" data-usuario="ventas" data-password="demo1234"><strong>ventas</strong><small>VENTAS</small></button>
+        <button type="button" class="cuenta" data-usuario="almacen" data-password="demo1234"><strong>almacen</strong><small>ALMACÉN</small></button>
+      </div>
+    </div>
+  </section>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><defs><linearGradient id="vx-app" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><path fill="url(#vx-app)" d="M7 9 L25 19 L32 14 L39 19 L57 9 L52 35 L44 52 L32 59 L20 52 L12 35 Z"/><path fill="#0f172a" d="M20 27 L28 31 L20 35 Z M44 27 L36 31 L44 35 Z"/><path fill="#e0f2fe" d="M32 38 L38 46 L32 53 L26 46 Z"/></svg>
+        </span>
+        <div>
+          <strong>Vulpex</strong>
+          <span>Agent Bridge</span>
+        </div>
+      </div>
+
+      <button id="btn-nuevo" class="btn primario" type="button">+ Nueva conversación</button>
+
+      <p class="seccion">Preguntas de ejemplo</p>
+      <div id="sugerencias" class="sugerencias">
+        <button type="button" class="sugerencia" data-texto="¿Cuánto vendimos este mes?">Ventas del mes</button>
+        <button type="button" class="sugerencia" data-texto="¿Qué productos tienen stock crítico?">Stock crítico</button>
+        <button type="button" class="sugerencia" data-texto="¿Qué equipos están en taller?">Equipos en taller</button>
+        <button type="button" class="sugerencia" data-texto="Genera una propuesta para reponer stock urgente">Proponer reposición</button>
+        <button type="button" class="sugerencia" data-texto="Busca el manual de compras">Buscar documento</button>
+        <button type="button" class="sugerencia" data-texto="Recuerda que prefiero los montos en USD">Recordar preferencia</button>
+      </div>
+
+      <p class="seccion">Cómo funciona</p>
+      <p class="nota">El JWT del usuario se valida en el puente, la ejecución entra a una cola de 5 cupos y las herramientas se invocan por MCP con un token de agente de 10 minutos.</p>
+
+      <div class="usuario-caja">
+        <div><strong id="usuario-nombre">-</strong><span id="usuario-rol">-</span></div>
+        <button id="btn-salir" class="btn chico" type="button">Salir</button>
+      </div>
+      <p class="pie"><span class="punto"></span> <span id="pie-info">v1.0.0 · demo</span></p>
+    </aside>
+
+    <main class="principal">
+      <header class="cabecera">
+        <div class="cabecera-titulo">
+          <h1 id="vista-titulo">Chat con el agente</h1>
+          <span id="cabecera-meta" class="meta">Modo demo · demo-local</span>
+        </div>
+        <nav class="vistas">
+          <button id="tab-chat" class="tab activo" type="button">Chat</button>
+          <button id="tab-admin" class="tab" type="button" hidden>Admin</button>
+        </nav>
+      </header>
+
+      <section id="vista-chat" class="vista">
+        <div id="mensajes" class="mensajes" aria-live="polite">
+          <div id="bienvenida" class="bienvenida">
+            <span class="logo-grande" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><defs><linearGradient id="vx-big" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><path fill="url(#vx-big)" d="M7 9 L25 19 L32 14 L39 19 L57 9 L52 35 L44 52 L32 59 L20 52 L12 35 Z"/><path fill="#0f172a" d="M20 27 L28 31 L20 35 Z M44 27 L36 31 L44 35 Z"/><path fill="#e0f2fe" d="M32 38 L38 46 L32 53 L26 46 Z"/></svg>
+            </span>
+            <h2>¿Qué quieres consultar?</h2>
+            <p>Chat con streaming SSE, uso de herramientas MCP por rol, cola de concurrencia y memoria entre conversaciones.</p>
+          </div>
+        </div>
+        <form id="form-chat" class="form-chat">
+          <label class="sr-only" for="entrada">Escribe tu pregunta</label>
+          <textarea id="entrada" rows="1" maxlength="2000" placeholder="Pregunta sobre ventas, stock, equipos o documentos..." autocomplete="off"></textarea>
+          <button id="btn-enviar" class="btn primario" type="submit">Enviar</button>
+        </form>
+      </section>
+
+      <section id="vista-admin" class="vista" hidden>
+        <div class="admin-acciones">
+          <button id="btn-refrescar" class="btn chico" type="button">Actualizar panel</button>
+          <span id="admin-actualizado" class="meta"></span>
+        </div>
+        <div class="admin-grid">
+          <article class="tarjeta">
+            <h2>Proveedor activo</h2>
+            <div id="admin-proveedor" class="datos"></div>
+          </article>
+          <article class="tarjeta">
+            <h2>Cola de concurrencia</h2>
+            <div id="admin-cola" class="datos"></div>
+            <div id="admin-trabajos" class="trabajos"></div>
+          </article>
+          <article class="tarjeta">
+            <h2>Métricas</h2>
+            <div id="admin-metricas" class="datos"></div>
+          </article>
+          <article class="tarjeta">
+            <h2>Proveedores disponibles</h2>
+            <div id="admin-proveedores" class="lista-proveedores"></div>
+            <p class="nota">Las API keys se leen solo del entorno del servidor y nunca se muestran.</p>
+          </article>
+        </div>
+        <article class="tarjeta">
+          <h2>Permisos por rol</h2>
+          <div id="admin-permisos" class="permisos"></div>
+        </article>
+        <article class="tarjeta">
+          <h2>Auditoría reciente</h2>
+          <div class="tabla-envoltorio">
+            <table class="tabla">
+              <thead><tr><th>Fecha</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Herramienta</th><th>Detalle</th><th class="num">ms</th></tr></thead>
+              <tbody id="admin-auditoria"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
